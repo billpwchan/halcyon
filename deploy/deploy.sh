@@ -1,36 +1,46 @@
 #!/usr/bin/env bash
-# Self-hosting example (the live demo runs this way): build, upload a timestamped release, repoint `current`, recreate
-# the container. HOST (user@server) and KEY (ssh key path) come from the environment or from deploy/local.sh, which
-# git ignores.
-# Earlier releases stay in /opt/halcyon/releases for rollback (repoint `current`, then recreate).
-# compose.yaml is installed at /opt/halcyon/, where its ./current and ./deploy paths resolve.
-# The gateway fragment (gateway.caddy) is copied but not reloaded; after changing it, validate and reload
-# jchart-shared-gateway by hand and re-check every host in sites-enabled.
+# Build and release to a host whose Caddy serves the site straight from /srv/sites/halcyon: the build becomes a
+# new timestamped release, `current` is swapped to it atomically and older releases are removed. Caddy resolves
+# `current` on every request, so nothing restarts.
+# deploy/gateway.caddy is the site block. When FRAGMENT_INSTALLER is set and the block differs from the installed one,
+# the host runs `$FRAGMENT_INSTALLER install halcyon <block>`; the live host uses the shared gateway's
+# install_gateway_site_fragment.sh, which validates the whole configuration, reloads it, and restores the previous
+# block on failure. Without it, install the block in your Caddy by hand.
+# The target comes from the environment or from deploy/local.sh (not committed):
+#   HOST=user@host   KEY=/path/to/ssh-key   SITE=https://your.host/ (checked after the release)
+#   FRAGMENT_INSTALLER=/path/on/host/install_gateway_site_fragment.sh (optional)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f deploy/local.sh ] && . deploy/local.sh
-: "${HOST:?set HOST=user@server (or put it in deploy/local.sh)}"
-: "${KEY:?set KEY=/path/to/ssh-key (or put it in deploy/local.sh)}"
+: "${HOST:?set HOST (user@host) in the environment or in deploy/local.sh}"
+: "${KEY:?set KEY (ssh key file) in the environment or in deploy/local.sh}"
 STAMP=$(date +%Y%m%d-%H%M%S)
+UPLOAD=halcyon-upload
 
 npm run build
-ssh -i "$KEY" "$HOST" 'mkdir -p ~/halcyon-upload'
-rsync -az --delete -e "ssh -i $KEY" dist/ "$HOST:halcyon-upload/dist/"
-rsync -az --delete -e "ssh -i $KEY" deploy/ "$HOST:halcyon-upload/deploy/"
-ssh -i "$KEY" "$HOST" "STAMP=$STAMP bash -s" <<'REMOTE'
+ssh -i "$KEY" "$HOST" "mkdir -p ~/$UPLOAD"
+rsync -az --delete -e "ssh -i $KEY" dist/ "$HOST:$UPLOAD/dist/"
+rsync -az -e "ssh -i $KEY" deploy/gateway.caddy "$HOST:$UPLOAD/site.caddy"
+ssh -i "$KEY" "$HOST" "STAMP=$STAMP UPLOAD=$UPLOAD FRAGMENT_INSTALLER=${FRAGMENT_INSTALLER:-} bash -s" <<'REMOTE'
 set -euo pipefail
-R=/opt/halcyon
-sudo mkdir -p $R/releases $R/deploy
-sudo cp -a ~/halcyon-upload/dist $R/releases/$STAMP
-sudo cp ~/halcyon-upload/deploy/Caddyfile ~/halcyon-upload/deploy/gateway.caddy $R/deploy/
-sudo cp ~/halcyon-upload/deploy/compose.yaml $R/compose.yaml
-sudo ln -sfn releases/$STAMP $R/current
-sudo chown -R root:root $R
-sudo chmod -R a+rX $R
-# the bind mount resolves `current` when the container starts
-cd $R && sudo docker compose up -d --force-recreate
-for i in $(seq 1 30); do sudo docker exec halcyon wget -q -O - http://127.0.0.1:8080/healthz 2>/dev/null && break; sleep 1; done
-echo
+R=/srv/sites/halcyon
+sudo install -d -o root -g root -m 0755 "$R/releases"
+PREV=$(readlink -e "$R/current" || true)
+# files unchanged since the previous release (same content and mtime) become hard links into it
+sudo rsync -a --no-owner --no-group ${PREV:+--link-dest="$PREV/"} ~/"$UPLOAD"/dist/ "$R/releases/$STAMP/"
+sudo chown -R root:root "$R/releases/$STAMP"
+sudo chmod -R a+rX "$R/releases/$STAMP"
+# a rename is atomic, so no request finds `current` missing
+sudo ln -sfn "releases/$STAMP" "$R/current.next"
+sudo mv -T "$R/current.next" "$R/current"
+for old in "$R"/releases/*; do
+  [ "$(basename "$old")" = "$STAMP" ] || sudo rm -rf -- "$old"
+done
+if [ -n "$FRAGMENT_INSTALLER" ]; then
+  installed=$("$FRAGMENT_INSTALLER" status halcyon 2>/dev/null | awk 'length($1) == 64 { print $1 }' || true)
+  wanted=$(sha256sum < ~/"$UPLOAD"/site.caddy | cut -d' ' -f1)
+  [ "$wanted" = "$installed" ] || "$FRAGMENT_INSTALLER" install halcyon ~/"$UPLOAD"/site.caddy
+fi
 echo "released $STAMP"
 REMOTE
-curl -fsS -o /dev/null -w "live %{http_code}\n" https://halcyon.billpwchan.art/
+curl -fsS -o /dev/null -w "live %{http_code}\n" "${SITE:-https://halcyon.billpwchan.art/}"
