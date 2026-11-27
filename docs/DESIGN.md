@@ -90,7 +90,8 @@ column is the range of render scales the governor used during the dwell (1 = 384
 `dist` is a static site, so any static host works; serve `.ktx2` as `image/ktx2` and `.wasm` as `application/wasm`.
 The live demo uses `deploy/deploy.sh`, which:
 - builds the site;
-- rsyncs `dist` to `/srv/sites/halcyon/releases/<stamp>`, swaps `current` to it atomically and removes older releases;
+- rsyncs `dist` straight into `/srv/sites/halcyon/releases/<stamp>` (the previous release is the delta basis), swaps
+  `current` to it atomically and removes older releases;
 - reinstalls the Caddy site block (`deploy/gateway.caddy`) only when it changed; Caddy serves the files straight from
   `current`, so nothing restarts.
 
