@@ -86,6 +86,18 @@ export function bootProgress(f, label) {
   return new Promise((r) => requestAnimationFrame(() => r()));
 }
 
+// moves the bar through a long download: from f0 to f1 as files under `path` land, `mb` in all; returns its stop
+export function followDownload(f0, f1, label, path, mb) {
+  let bytes = 0;
+  const o = new PerformanceObserver((l) => {
+    for (const e of l.getEntries()) if (e.name.includes(path)) bytes += e.encodedBodySize || 0;
+    const got = Math.min(mb, bytes / 1048576);
+    bootProgress(f0 + (f1 - f0) * (got / mb), `${label} · ${Math.round(got)} of ${mb} MB`);
+  });
+  o.observe({ type: 'resource' });
+  return () => o.disconnect();
+}
+
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const pad = (n) => String(n).padStart(2, '0');
 

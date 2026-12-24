@@ -13,6 +13,25 @@ export const initModels = (renderer) => { gpu = renderer; return ktx2.detectSupp
 const cache = new Map();
 // phones get each model's 1K-texture build; far levels (<name>.lodN) are geometry only and shared by both
 export const MOBILE = matchMedia('(pointer: coarse)').matches;
+// The plants are 84 MB, half of a first visit; a slow line gets the phones' build of them, 14 MB. The ground's textures
+// come first and time the line. A repeat visit finds them in the browser's cache, which says nothing about the line,
+// so it keeps to the build that is cached beside them.
+const FAST = 60e6 / 8; // bytes a second: above this the full set is down in about twenty seconds
+let slimFlora = MOBILE;
+export function timeLine() {
+  if (MOBILE) return;
+  const got = performance.getEntriesByType('resource').filter((e) => e.name.includes('/assets/tex/') && e.transferSize > 2000);
+  let last = null;
+  try { last = localStorage.getItem('ha.line'); } catch { /* private window */ }
+  if (got.length) {
+    const bytes = got.reduce((n, e) => n + e.transferSize, 0);
+    const ms = Math.max(...got.map((e) => e.responseEnd)) - Math.min(...got.map((e) => e.requestStart));
+    last = bytes / ms * 1000 < FAST ? 'slow' : 'fast';
+    try { localStorage.setItem('ha.line', last); } catch { /* it is timed again next visit */ }
+  }
+  slimFlora = last === 'slow';
+}
+export const floraMB = () => (slimFlora ? 14 : 84);
 export const loadModel = (name) => {
   const file = MOBILE && !name.includes('.lod') ? `${name}.m` : name;
   if (!cache.has(file)) cache.set(file, loader.loadAsync(`./assets/models/${file}.glb`).then((g) => (MOBILE || registerHd(g), g)));
@@ -20,7 +39,7 @@ export const loadModel = (name) => {
 };
 // plants built by scripts/flora.mjs: atlases and both levels of detail in one file
 export const loadFlora = (name) => {
-  const file = MOBILE ? `${name}.m` : name;
+  const file = slimFlora ? `${name}.m` : name;
   if (!cache.has('flora/' + file)) cache.set('flora/' + file, loader.loadAsync(`./assets/flora/${file}.glb`));
   return cache.get('flora/' + file);
 };

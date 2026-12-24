@@ -20,8 +20,8 @@ import { createFish } from './life/fish.js';
 import { createCoral } from './world/coral.js';
 import { createFauna } from './life/fauna.js';
 import { createPlayer } from './player/player.js';
-import { initModels, streamHd } from './core/models.js';
-import { createUI, bootProgress } from './ui/ui.js';
+import { initModels, streamHd, timeLine, floraMB } from './core/models.js';
+import { createUI, bootProgress, followDownload } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
 import { sorry } from './core/sorry.js';
 
@@ -43,6 +43,7 @@ async function boot() {
     return;
   }
   await bootProgress(0.06, 'Raising the reef');
+  let arrived = followDownload(0.06, 0.3, 'Raising the reef', '/assets/tex/', 30);
 
   const [tex, layC, layN] = await Promise.all([
     loadTextures(renderer),
@@ -51,6 +52,8 @@ async function boot() {
     loadArray(LAYERS, 'n', matchMedia('(pointer: coarse)').matches ? 1024 : 2048),
   ]);
   const tTex = performance.now();
+  arrived();
+  timeLine();
   await bootProgress(0.3, 'Shaping the island');
   const hf = new Heightfield(renderer);
   hf.generate(await loadMassif());
@@ -74,18 +77,20 @@ async function boot() {
   scene.add(ocean.mesh);
   console.log(`[ha] tex ${(tTex - t0) | 0}ms gen ${(tGen - tTex) | 0}ms veg ${(tVeg - tGen) | 0}ms`);
   await bootProgress(0.55, 'Growing forty thousand plants');
+  arrived = followDownload(0.55, 0.75, 'Growing forty thousand plants', '/assets/flora/', floraMB());
   const mobile = matchMedia('(pointer: coarse)').matches;
   const density = params.has('veg') ? +params.get('veg') : 1;
   const plants = density > 0 ? await createVegetation(renderer, hf, veg, tex, { mobile, density, gallery: params.has('gallery') ? { x: +params.get('gallery').split(',')[0], z: +params.get('gallery').split(',')[1] } : null }) : { group: new THREE.Group(), update() {} };
   scene.add(plants.group);
   const grass = createGrass(layC);
   if (density > 0) scene.add(grass.group);
+  arrived();
   await bootProgress(0.75, 'Building the village');
+  arrived = followDownload(0.75, 0.94, 'Building the village', '/assets/models/', 54);
   const tB = performance.now();
   const built = await createBuilt(renderer, hf, tex);
   scene.add(built.group, built.fx);
   console.log(`[ha] built ${(performance.now() - tB) | 0}ms`);
-  await bootProgress(0.86, 'Waking the whales');
   const tF = performance.now();
   const particles = createParticles();
   const fireflies = createFireflies(hf);
@@ -140,6 +145,7 @@ async function boot() {
   // every material compiled while the title is still up: a coral, a boat or a fish level met for the first time later
   // would otherwise stall the frame that shows it. Compiled against the opaque target, so the variants (linear output,
   // no tone mapping) are the ones the frames use.
+  arrived();
   await bootProgress(0.95, 'Mixing the colours');
   const tC = performance.now();
   renderer.setRenderTarget(pipe.rtOpaque);
