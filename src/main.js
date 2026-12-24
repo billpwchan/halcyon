@@ -23,6 +23,7 @@ import { createPlayer } from './player/player.js';
 import { initModels, streamHd } from './core/models.js';
 import { createUI, bootProgress } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
+import { sorry } from './core/sorry.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -127,7 +128,7 @@ async function boot() {
   const player = await createPlayer({ camera, canvas, hf, ripples, particles, built, coral });
   scene.add(player.boatMesh);
   const audio = createAudio({ env, player, camera, hf, fauna });
-  const ui = createUI({ env, player, camera, audio, onEnter: () => { audio.start(); player.tour.speed = 1; } });
+  const ui = createUI({ env, player, camera, audio, onEnter: () => { performance.mark('in'); audio.start(); player.tour.speed = 1; } });
   if (params.has('noui')) document.getElementById('ui').style.display = 'none';
   // straight in for links that place the camera, and for tests; otherwise the tour drifts behind the title
   if (params.has('cam') || params.has('auto')) { ui.enter(); }
@@ -158,7 +159,7 @@ async function boot() {
   for (const t of maps) renderer.initTexture(t);
   console.log(`[ha] shaders ${(performance.now() - tC) | 0}ms, ${renderer.info.programs.length} programs, ${maps.size} maps`);
   bootProgress(1, 'Ready');
-  setTimeout(() => ui.ready(), 300);
+  setTimeout(() => { performance.mark('ready'); ui.ready(); }, 300);
 
   let last = performance.now();
   let time = 0;
@@ -222,6 +223,7 @@ async function boot() {
 }
 
 boot().catch((e) => {
-  console.error(e);
-  document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;left:12px;bottom:12px;color:#f88;font:12px monospace;z-index:9">${e.stack || e}</pre>`);
+  const msg = sorry(e);
+  bootProgress(0, msg);
+  document.querySelector('.intro-load')?.classList.add('failed');
 });

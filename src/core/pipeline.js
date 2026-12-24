@@ -1,6 +1,7 @@
 // Frame orchestration: sky + clouds -> shadow -> opaque (MSAA HDR) -> resolve with depth -> water -> effects -> post.
 // Owns the render scale and the frame-time governor.
 import * as THREE from 'three';
+import { Rescue } from './rescue.js';
 import { Post } from './post.js';
 import { fs, pass, rt } from './gpu.js';
 import { U } from './shared.js';
@@ -113,6 +114,7 @@ export class Pipeline {
     this.clock = 0;
     this.stallRate = 0;
     this._sorted = new Float32Array(90);
+    this.rescue = new Rescue(this);
     this.frame = 0;
     this.sunUv = new THREE.Vector2();
     this._v = new THREE.Vector3();
@@ -160,7 +162,7 @@ export class Pipeline {
   // clocking, the step's own rebuilt targets), so the scale goes back and a trickle is ignored for a while, longer
   // after each such trial.
   govern(dtMs) {
-    if (this.lockScale) return;
+    if (this.lockScale || this.rescue.tick(dtMs)) return;
     this.clock += dtMs / 1000;
     // a lone frame far over budget is a shader compiled or a texture uploaded while streaming, not too many pixels: the
     // GPU short of time misses by a refresh, not by several. Such frames stay out of the count unless they come steadily

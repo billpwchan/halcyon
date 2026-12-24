@@ -221,6 +221,8 @@ Every model and its author is listed in [CREDITS.md](CREDITS.md) and in the Abou
 The bar this project set out to clear was [TIDEWATER](https://x.com/dangreenheck/status/2102878170089169235) by Dan
 Greenheck. Halcyon is an independent implementation. It shares no code with TIDEWATER and is not affiliated with it.
 
+The hosted site counts visits without cookies, ids or addresses: device type, seconds until the scene appeared, frame rate, and the error if it failed. A copy you host sends nothing.
+
 ## License
 
 The source code is under the [MIT License](LICENSE). The models, surfaces, elevation data and fonts keep their own

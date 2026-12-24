@@ -45,6 +45,10 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
 .intro-stage { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-3); min-width: 15em; text-align: left; }
 .intro-load > * { transition: opacity 0.8s var(--ease); }
 .intro.ready .intro-load > * { opacity: 0; }
+/* the scene could not start: the stage line becomes a sentence to read */
+.intro-load.failed { height: auto; }
+.intro-load.failed .intro-bar { display: none; }
+.intro-load.failed .intro-stage { max-width: 30em; font: 400 15px/1.8 var(--sans, system-ui); letter-spacing: 0; text-transform: none; text-align: center; color: #fff; }
 .intro-enter { position: relative; display: inline-flex; align-items: center; gap: 14px; margin-top: -20px; padding: 16px 30px 16px 34px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.28); font-size: 15px; letter-spacing: 0.04em; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 1.2s var(--ease), transform 1.2s var(--ease), background-color 0.5s var(--ease), border-color 0.5s, color 0.5s; background: rgba(255, 255, 255, 0.04); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .intro-enter svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform 0.5s var(--ease); }
 .intro-enter::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--sun); opacity: 0; animation: halo 3.2s var(--ease) infinite; }

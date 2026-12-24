@@ -199,6 +199,8 @@ docs/        设计笔记与配图
 
 这个项目给自己定的标杆是 Dan Greenheck 的 [TIDEWATER](https://x.com/dangreenheck/status/2102878170089169235)。Halcyon 是独立实现，没有使用 TIDEWATER 的任何代码，与它也没有任何关联。
 
+线上的网站会数访问次数，不用 cookie，不记编号和地址：只有设备类型、几秒后看到画面、帧率，以及打不开时的报错。你自己部署的版本什么都不发。
+
 ## 许可
 
 源代码采用 [MIT 许可](LICENSE)。模型、地表贴图、高程数据和字体沿用各自的许可，见 [CREDITS.md](CREDITS.md)。
