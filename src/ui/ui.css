@@ -57,8 +57,9 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
 .intro-enter:hover svg { transform: translateX(4px); }
 .intro-foot { margin: 4vh 0 0; font-size: 12px; color: var(--ink-3); letter-spacing: 0.06em; opacity: 0; animation: rise 1s var(--ease) 2.2s forwards; }
 .intro.leaving { pointer-events: none; }
-.intro-src { position: absolute; left: 0; right: 0; bottom: max(10px, calc(env(safe-area-inset-bottom) - 12px)); width: max-content; margin: 0 auto; padding: 12px 10px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-2); text-decoration: none; opacity: 0; animation: rise 1s var(--ease) 2.6s forwards; transition: color 0.3s; }
-.intro-src:hover, .intro-src:focus-visible { color: var(--ink); }
+.intro-src { position: absolute; left: 0; right: 0; bottom: max(10px, calc(env(safe-area-inset-bottom) - 12px)); width: max-content; margin: 0 auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-2); opacity: 0; animation: rise 1s var(--ease) 2.6s forwards; }
+.intro-src a { display: inline-block; padding: 12px 10px; color: inherit; text-decoration: none; transition: color 0.3s; }
+.intro-src a:hover, .intro-src a:focus-visible { color: var(--ink); }
 .intro-src .star { margin-right: 0.8em; letter-spacing: 0; color: var(--sun); }
 .intro.leaving .intro-src { animation: none; opacity: 0; transition: opacity 0.8s var(--ease); }
 .intro.leaving .intro-veil { opacity: 0; transition: opacity 2s var(--ease); }
