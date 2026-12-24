@@ -11,8 +11,10 @@ export class Post {
     this.shaftA = rt(4, 4);
     this.shaftB = rt(4, 4);
     // eye adaptation: a 1x1 exposure factor that follows the scene's log-average luminance, entirely on the GPU
-    this.adaptA = rt(1, 1, { type: THREE.FloatType });
-    this.adaptB = rt(1, 1, { type: THREE.FloatType });
+    // (nearest: many phones cannot filter 32-bit floats, and read a texture that asks for it as zero, a black picture)
+    const one = { type: THREE.FloatType, min: THREE.NearestFilter, mag: THREE.NearestFilter };
+    this.adaptA = rt(1, 1, one);
+    this.adaptB = rt(1, 1, one);
     this.adaptInit = true;
     this.adaptPass = pass(/* glsl */ `
       precision highp float;

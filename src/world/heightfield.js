@@ -347,7 +347,8 @@ export class Heightfield {
     const r = this.renderer;
     const N = this.res;
     const feat = paintFeatures();
-    this.rtH = rt(N, N, { type: THREE.FloatType });
+    this.linear = r.extensions.has('OES_texture_float_linear');
+    this.rtH = rt(N, N, this.exact());
     const gen = pass(GEN_FRAG, {
       tFeat: { value: feat },
       tMassif: { value: massif.tex },
@@ -370,17 +371,30 @@ export class Heightfield {
     gen.dispose();
     feat.dispose();
     massif.tex.dispose();
+    this.rtH = this.smooth(this.rtH);
     this.tHeight = this.rtH.texture;
-    // float textures are filtered linearly on Apple and desktop GPUs; fall back to nearest otherwise
-    const ok = r.extensions.has('OES_texture_float_linear');
-    this.tHeight.minFilter = this.tHeight.magFilter = ok ? THREE.LinearFilter : THREE.NearestFilter;
-    this.floatLinear = ok;
     this.buildCoast();
     this.buildWeather();
     this.rtHorizon = rt(1024, 1024, { type: THREE.HalfFloatType });
     this.horizonMat = pass(HORIZON_FRAG, { tH: { value: this.tHeight }, uL: { value: new THREE.Vector3(0, 1, 0) }, uHF: { value: new THREE.Vector4(HF.origin, HF.origin, HF.size, HF.res) } });
     this.horizonQuad = 4;
     this.lastL = new THREE.Vector3(0, -1, 0);
+  }
+
+  // 32-bit floats are filtered linearly on desktops and some phones. A texture that asks for it elsewhere reads as zero,
+  // so there the maps are made unfiltered and the shaders get a 16-bit copy, which every chip can filter
+  exact() {
+    const f = this.linear ? THREE.LinearFilter : THREE.NearestFilter;
+    return { type: THREE.FloatType, min: f, mag: f };
+  }
+
+  smooth(src) {
+    if (this.linear) return src;
+    const out = rt(src.width, src.height);
+    const copy = pass('precision highp float; uniform highp sampler2D tSrc; void main(){ gl_FragColor = texelFetch(tSrc, ivec2(gl_FragCoord.xy), 0); }', { tSrc: { value: src.texture } });
+    fs.render(this.renderer, copy, out);
+    copy.dispose(); src.dispose();
+    return out;
   }
 
   // what a walker stands on
@@ -409,12 +423,12 @@ export class Heightfield {
     jfa.uniforms.uStep.value = 1;
     fs.render(r, jfa, dst);
     [src, dst] = [dst, src];
-    this.rtCoast = rt(M, M, { type: THREE.FloatType });
+    this.rtCoast = rt(M, M, this.exact());
     const coast = pass(COAST_FRAG, { tSeed: { value: src.texture }, tH: { value: this.tHeight }, uHF: { value: new THREE.Vector4(HF.origin, HF.origin, HF.size, HF.res) } });
     fs.render(r, coast, this.rtCoast);
     this.coast = readFloat(r, this.rtCoast, M, M);
+    this.rtCoast = this.smooth(this.rtCoast);
     this.tCoast = this.rtCoast.texture;
-    this.tCoast.minFilter = this.tCoast.magFilter = this.floatLinear ? THREE.LinearFilter : THREE.NearestFilter;
     a.dispose(); b.dispose(); seed.dispose(); jfa.dispose(); coast.dispose();
   }
 
