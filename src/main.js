@@ -37,8 +37,8 @@ async function boot() {
   const t0 = performance.now();
   // a clone without the asset bundle says how to get it, instead of failing somewhere in the middle of the boot
   // the Accept header keeps the Vite dev server from answering a missing file with index.html
-  const probe = await fetch('./assets/models/massif_h.json', { method: 'HEAD', headers: { Accept: 'application/json' } });
-  if (!probe.ok || !(probe.headers.get('content-type') || '').includes('json')) {
+  const probe = import.meta.env.DEV && await fetch('./assets/models/massif_h.json', { method: 'HEAD', headers: { Accept: 'application/json' } });
+  if (probe && (!probe.ok || !(probe.headers.get('content-type') || '').includes('json'))) {
     await bootProgress(0, 'Assets missing: run npm run assets, then reload');
     return;
   }
