@@ -78,6 +78,19 @@ const HINTS = {
   tour: '<b>Any key</b> or <b>drag</b> to take over',
 };
 
+// The button works from the first second: pressed before the island is here, the day begins by itself once it is
+let early = null;
+{
+  const btn = document.querySelector('.intro-enter');
+  early = { asked: false, enter: null };
+  btn?.addEventListener('click', () => {
+    if (early.enter) { early.enter(); return; }
+    early.asked = true;
+    btn.classList.add('soon');
+    btn.querySelector('span').textContent = 'Beginning in a moment';
+  });
+}
+
 // boot progress, before anything else exists
 export function bootProgress(f, label) {
   const bar = document.querySelector('.intro-bar i'), st = document.querySelector('.intro-stage');
@@ -328,8 +341,9 @@ export function createUI({ env, player, camera, audio, onEnter }) {
   function ready() {
     progress(1, 'Ready');
     intro.classList.add('ready');
-    enterBtn.disabled = false;
-    enterBtn.focus({ preventScroll: true });
+    early.enter = enter;
+    if (early.asked) enter();
+    else enterBtn.focus({ preventScroll: true });
   }
   function enter() {
     if (entered) return;
@@ -344,7 +358,6 @@ export function createUI({ env, player, camera, audio, onEnter }) {
     showHint(player.mode);
     onEnter?.();
   }
-  enterBtn.addEventListener('click', enter);
 
   // ---------------------------------------------------------------- per frame
   let lastMin = -1, placeT = 0, curPoi = null, poiT = 0, arriveT = 0;

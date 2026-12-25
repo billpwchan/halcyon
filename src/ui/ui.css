@@ -44,7 +44,7 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
 .intro-title span:nth-child(6) { animation-delay: 0.95s; }
 .intro-title span:nth-child(7) { animation-delay: 1.05s; }
 .intro-line { margin: 3.4vh auto 0; max-width: 34em; font-size: clamp(15px, 1.25vw, 19px); font-weight: 300; line-height: 1.6; color: var(--ink-2); opacity: 0; animation: rise 1.6s var(--ease) 1.4s forwards; }
-.intro-load { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 5vh auto 0; height: 20px; opacity: 0; animation: rise 1s var(--ease) 1.8s forwards; transition: opacity 0.8s; }
+.intro-load { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 26px auto 0; height: 20px; opacity: 0; animation: rise 1s var(--ease) 1.8s forwards; transition: opacity 0.8s; }
 .intro-bar { position: relative; width: 160px; height: 1px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .intro-bar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, rgba(255, 211, 155, 0.2), var(--sun)); transition: transform 0.6s var(--ease); }
 .intro-stage { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); min-width: 15em; text-align: left; }
@@ -54,10 +54,11 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
 .intro-load.failed { height: auto; }
 .intro-load.failed .intro-bar { display: none; }
 .intro-load.failed .intro-stage { max-width: 30em; font: 400 15px/1.8 var(--sans, system-ui); letter-spacing: 0; text-transform: none; text-align: center; color: #fff; }
-.intro-enter { position: relative; display: inline-flex; align-items: center; gap: 14px; margin-top: -20px; padding: 16px 30px 16px 34px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.28); font-size: 15px; letter-spacing: 0.04em; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 1.2s var(--ease), transform 1.2s var(--ease), background-color 0.5s var(--ease), border-color 0.5s, color 0.5s; background: rgba(255, 255, 255, 0.04); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.intro-enter { position: relative; display: inline-flex; align-items: center; gap: 14px; margin-top: 5vh; padding: 16px 30px 16px 34px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.28); font-size: 15px; letter-spacing: 0.04em; opacity: 0; animation: rise 1.2s var(--ease) 1.2s forwards; transition: opacity 1.2s var(--ease), transform 1.2s var(--ease), background-color 0.5s var(--ease), border-color 0.5s, color 0.5s; background: rgba(255, 255, 255, 0.04); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .intro-enter svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; transition: transform 0.5s var(--ease); }
 .intro-enter::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--sun); opacity: 0; animation: halo 3.2s var(--ease) infinite; }
-.intro.ready .intro-enter { opacity: 1; transform: none; pointer-events: auto; }
+.intro-enter.soon { pointer-events: none; border-color: rgba(255, 211, 155, 0.5); }
+.intro-enter.soon svg { display: none; }
 .intro-enter:hover { background: var(--ink); color: #0b1a22; border-color: var(--ink); }
 .intro-enter:hover svg { transform: translateX(4px); }
 .intro-foot { margin: 4vh 0 0; font-size: 12px; color: var(--ink-3); letter-spacing: 0.06em; opacity: 0; animation: rise 1s var(--ease) 2.2s forwards; }
@@ -206,8 +207,7 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
   .intro-line br { display: none; }
   .intro-load { flex-direction: column; gap: 12px; height: 34px; }
   .intro-stage { min-width: 0; text-align: center; }
-  .intro-enter { margin-top: -34px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intro-title span, .intro-kicker, .intro-line, .intro-load, .intro-foot, .intro-src { animation-duration: 0.01s; animation-delay: 0s; }
+  .intro-title span, .intro-kicker, .intro-line, .intro-load, .intro-enter, .intro-foot, .intro-src { animation-duration: 0.01s; animation-delay: 0s; }
 }

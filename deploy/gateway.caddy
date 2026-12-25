@@ -1,5 +1,5 @@
 # HALCYON owns only this hostname and this fragment. Served by the shared gateway from /srv/sites/halcyon (a release swaps the `current` symlink).
-halcyon.billpwchan.art, halcyon.52-198-144-26.sslip.io {
+halcyon.billpwchan.art, halcyon-jp.billpwchan.art, halcyon.52-198-144-26.sslip.io {
 	root * /srv/sites/halcyon/current
 	encode zstd gzip
 	# One JSON line per page view, so visits can be counted by the ?ref= in the uri. Addresses are dropped:
@@ -29,6 +29,15 @@ halcyon.billpwchan.art, halcyon.52-198-144-26.sslip.io {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options SAMEORIGIN
+	}
+	# the straight line for visitors in mainland China (see the script in index.html): their pages stay on the public name
+	# and fetch from this one
+	@straight host halcyon-jp.billpwchan.art
+	header @straight {
+		Access-Control-Allow-Origin https://halcyon.billpwchan.art
+		Access-Control-Expose-Headers "Content-Encoding, Content-Length"
+		Timing-Allow-Origin *
+		X-Robots-Tag noindex
 	}
 	# Vite fingerprints the bundles; models, maps and sounds keep their names, so they revalidate hourly
 	@hashed path_regexp hashed ^/assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$
