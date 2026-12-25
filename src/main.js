@@ -225,6 +225,8 @@ async function boot() {
     cpu.render += (c2 - c1 - cpu.render) * 0.05;
   }
   requestAnimationFrame(frame);
+  // a card already short of time at a lower render scale keeps the light plants: the full ones cost it frames
+  setTimeout(() => plants.enrich?.(() => pipe.scale > 0.6 || pipe.lockScale)?.catch((e) => console.warn('[ha] full plants', e)), 2500);
   window.__ha = { cpu, THREE, fs, pipe, env, camera, hf, terrain, ocean, oceanSim, sky, veg, plants, grass, built, fauna, fish, coral, particles, player, ui, audio, scene, U };
 }
 

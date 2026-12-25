@@ -38,8 +38,11 @@ export const loadModel = (name) => {
   return cache.get(file);
 };
 // plants built by scripts/flora.mjs: atlases and both levels of detail in one file
-export const loadFlora = (name) => {
-  const file = slimFlora ? `${name}.m` : name;
+export const lightPlants = () => slimFlora && !MOBILE;
+// the next visit finds the full plants in the browser's cache
+export const plantsAreIn = () => { try { localStorage.setItem('ha.line', 'fast'); } catch { /* it is timed again next visit */ } };
+export const loadFlora = (name, full = !slimFlora) => {
+  const file = full ? name : `${name}.m`;
   if (!cache.has('flora/' + file)) cache.set('flora/' + file, loader.loadAsync(`./assets/flora/${file}.glb`));
   return cache.get('flora/' + file);
 };
@@ -87,7 +90,7 @@ function hdReach(set, scene, cam) {
 // megabytes a frame, bound through three's own state so its record of bound textures stays true. Formats with 16-byte
 // 4x4 blocks only (ASTC 4x4, BPTC); smaller maps and other formats go up whole, one a frame.
 const STRIP = 2 << 20;
-function* uploadSteps(tex) {
+export function* uploadSteps(tex) {
   const gl = gpu.getContext(), srgb = THREE.ColorManagement.getTransfer(tex.colorSpace) === THREE.SRGBTransfer;
   const fmt = tex.format === THREE.RGBA_ASTC_4x4_Format ? (srgb ? 0x93d0 : 0x93b0) : tex.format === THREE.RGBA_BPTC_Format ? (srgb ? 0x8e8d : 0x8e8c) : 0;
   if (!fmt || !tex.mipmaps?.length || tex.mipmaps[0].width < 2048) {

@@ -6,7 +6,7 @@
 // only the trees past the hand-over distance.
 import * as THREE from 'three';
 import { U, patch, COMMON } from '../core/shared.js';
-import { loadFlora, toFloat } from '../core/models.js';
+import { loadFlora, toFloat, uploadSteps, lightPlants, plantsAreIn } from '../core/models.js';
 import { HF, VILLAGE } from '../world/layout.js';
 import { PLAN } from '../world/plan.js';
 import { vnoise } from '../world/vegmap.js';
@@ -218,7 +218,8 @@ function sunThroughShadow(sh) {
   sh.fragmentShader = fs.slice(0, b) + 'hSunT = directLight.color;\n\t\t' + fs.slice(b);
 }
 
-const atlasUniforms = (part) => ({
+// one set for all the materials of a part, so a new atlas reaches every one of them at once (enrich)
+const atlasUniforms = (part) => (part.u ??= {
   tC: { value: part.c },
   tN: { value: part.n },
   uRects: { value: part.rects },
@@ -600,8 +601,8 @@ function scatter(hf, veg, density, gallery) {
 
 // ------------------------------------------------------------------ the system
 // one species from its flora file: geometry with the wind and occlusion attributes under the names the shaders use
-async function loadSpecies(def) {
-  const g = await loadFlora(def.asset);
+async function loadSpecies(def, full) {
+  const g = await loadFlora(def.asset, full);
   g.scene.updateMatrixWorld(true);
   const flora = g.parser.json.extras.flora;
   const geo = (name) => {
@@ -638,10 +639,25 @@ async function loadSpecies(def) {
   };
 }
 
+// a bounding sphere around both parts of a plant, for the impostor frames
+function sphereOf(g0) {
+  const box = new THREE.Box3();
+  for (const geo of [g0.wood, g0.leaves]) if (geo) { geo.computeBoundingBox(); box.union(geo.boundingBox); }
+  const cen = box.getCenter(new THREE.Vector3());
+  let R = 0;
+  const q = new THREE.Vector3();
+  for (const geo of [g0.wood, g0.leaves]) {
+    if (!geo) continue;
+    const a = geo.getAttribute('position');
+    for (let i = 0; i < a.count; i++) R = Math.max(R, q.fromBufferAttribute(a, i).distanceTo(cen));
+  }
+  return new THREE.Vector4(cen.x, cen.y, cen.z, R * 1.02);
+}
+
 export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
   const t0 = performance.now();
   const mobile = !!opts.mobile;
-  const species = await Promise.all(PROTOS.map(loadSpecies));
+  const species = await Promise.all(PROTOS.map((def) => loadSpecies(def)));
   const t1 = performance.now();
 
   const group = new THREE.Group();
@@ -696,18 +712,7 @@ export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
       geo0: g0,
       mats,
     };
-    // a bounding sphere around both parts, for the impostor frames
-    const box = new THREE.Box3();
-    for (const geo of [g0.wood, g0.leaves]) if (geo) { geo.computeBoundingBox(); box.union(geo.boundingBox); }
-    const cen = box.getCenter(new THREE.Vector3());
-    let R = 0;
-    const q = new THREE.Vector3();
-    for (const geo of [g0.wood, g0.leaves]) {
-      if (!geo) continue;
-      const a = geo.getAttribute('position');
-      for (let i = 0; i < a.count; i++) R = Math.max(R, q.fromBufferAttribute(a, i).distanceTo(cen));
-    }
-    p.sphere = new THREE.Vector4(cen.x, cen.y, cen.z, R * 1.02);
+    p.sphere = sphereOf(g0);
     return p;
   });
   const t2 = performance.now();
@@ -723,10 +728,11 @@ export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
     depthBuffer: true,
   });
   const spheres = Array.from({ length: SLOTS_X * SLOTS_Y }, () => new THREE.Vector4(0, 0, 0, 1));
-  {
+  // all of them at the start; later one plant alone, inside its own part of the atlas
+  const capture = (list) => {
     const capScene = new THREE.Scene();
     const done = new Set();
-    protos.forEach((p) => {
+    list.forEach((p) => {
       const slot = p.def.slot;
       if (slot === undefined || slot < 0 || done.has(slot)) return;
       done.add(slot);
@@ -745,6 +751,10 @@ export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
         capScene.add(m);
       }
     });
+    if (!done.size) return;
+    const w = FR * IMP_N, one = list.length === 1 ? list[0].def.slot : 0;
+    atlas.scissorTest = list.length === 1;
+    if (atlas.scissorTest) atlas.scissor.set((one % SLOTS_X) * w, Math.floor(one / SLOTS_X) * w, w, w);
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const prevClear = renderer.getClearColor(new THREE.Color());
     const prevAlpha = renderer.getClearAlpha();
@@ -757,8 +767,9 @@ export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
     renderer.setRenderTarget(null);
     renderer.setClearColor(prevClear, prevAlpha);
     renderer.shadowMap.enabled = prevShadow;
-    capScene.traverse((o) => { if (o.material) o.material.dispose(); });
-  }
+    capScene.traverse((o) => { if (o.isMesh) { o.material.dispose(); o.dispose(); } });
+  };
+  capture(protos);
   const t3 = performance.now();
 
   // ---------------------------------------------------------------- scatter, cells, impostor instances
@@ -904,9 +915,38 @@ export async function createVegetation(renderer, hf, veg, tex, opts = {}) {
     });
   }
 
+  // Three visitors in four have a line under 60 Mbps and open on the light plants. Once they are in, the full ones take
+  // their place, one species at a time: the atlas goes up to the card a strip a frame, then the shapes change over.
+  // `fits` is asked before each: a card that already struggles keeps the light ones
+  async function enrich(fits) {
+    if (!lightPlants()) return;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (const p of protos) {
+      while (!fits()) await new Promise((r) => setTimeout(r, 5000));
+      const { lod0, lodB, lod1, lod2, wood, leaves } = await loadSpecies(p.def, true);
+      for (const part of [wood, leaves]) if (part) for (const t of [part.c, part.n]) for (const _ of uploadSteps(t)) await frame();
+      const shapes = { w0: lod0.wood, l0: lod0.leaves, ws: lod0.wood, ls: lod1.leaves, wb: lodB?.wood, lb: lodB?.leaves, w1: lod1.wood, l1: lod1.leaves, w2: lod2?.wood, l2: lod2?.leaves };
+      const old = new Set();
+      for (const m of [p.lod0, p.shadow, p.lodB, p.lod1, p.lod2].flat()) if (shapes[m.name]) { old.add(m.geometry); m.geometry = shapes[m.name]; }
+      for (const [was, now] of [[p.sp.wood, wood], [p.sp.leaves, leaves]]) if (was && now) {
+        old.add(was.c).add(was.n);
+        was.u.tC.value = was.c = now.c; was.u.tN.value = was.n = now.n; was.u.uRects.value = now.rects;
+        was.u.uAtlas.value.set(now.c.image.width, now.c.image.height);
+      }
+      p.geo0 = lod0;
+      p.sphere = sphereOf(lod0);
+      capture([p]);
+      for (const o of old) o.dispose();
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    plantsAreIn();
+    performance.mark('full');
+  }
+
   return {
     group,
     update,
+    enrich,
     stats: () => ({ plants: inst.n, impostors: nImp, lod0: counts0.reduce((a, b) => a + b, 0), lodB: countsB.reduce((a, b) => a + b, 0), lod1: counts1.reduce((a, b) => a + b, 0), lod2: counts2.reduce((a, b) => a + b, 0), shadow: countsS.reduce((a, b) => a + b, 0) }),
     atlas,
     inst,
