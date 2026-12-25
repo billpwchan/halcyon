@@ -28,6 +28,7 @@ import { sorry } from './core/sorry.js';
 const params = new URLSearchParams(location.search);
 
 async function boot() {
+  if (window.__soft) return; // index.html plays a film instead (public/film/soft.js)
   const canvas = document.getElementById('c');
   const pipe = new Pipeline(canvas);
   const renderer = pipe.renderer;
