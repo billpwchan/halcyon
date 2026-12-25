@@ -108,7 +108,7 @@ There is nothing to install: open the link and you are standing on the pier.
 | <kbd>Shift</kbd> | Run, swim hard, fly fast |
 | <kbd>Space</kbd> / <kbd>C</kbd> | Jump or rise / dive or sink |
 | <kbd>[</kbd> <kbd>]</kbd> · <kbd>T</kbd> | Half an hour back or on · pause time |
-| <kbd>H</kbd> | Photo mode |
+| <kbd>H</kbd> | Photo mode: <kbd>Enter</kbd> takes the picture; save it, or copy a link to the view and the hour |
 | <kbd>M</kbd> · <kbd>I</kbd> | Sound · about and credits |
 
 ## Performance

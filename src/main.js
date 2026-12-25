@@ -133,7 +133,13 @@ async function boot() {
   const player = await createPlayer({ camera, canvas, hf, ripples, particles, built, coral });
   scene.add(player.boatMesh);
   const audio = createAudio({ env, player, camera, hf, fauna });
-  const ui = createUI({ env, player, camera, audio, onEnter: () => { performance.mark('in'); audio.start(); player.tour.speed = 1; } });
+  // a print is drawn at its own size for a few frames, whatever scale the screen is held at: the clouds gather
+  // their detail over several frames, and the last of them is the picture
+  let print = null;
+  const takePhoto = (edge) => new Promise((give) => { print = { edge, give, left: 10 }; });
+  // billpwchan.art only: that a photograph was taken or a view was sent on, and nothing about who or what
+  const said = (step) => { if (/\.billpwchan\.art$/.test(location.hostname) && !navigator.webdriver) navigator.sendBeacon?.(`/visit?e=at&step=${step}`); };
+  const ui = createUI({ env, player, camera, audio, takePhoto, said, onEnter: () => { performance.mark('in'); audio.start(); player.tour.speed = 1; } });
   if (params.has('noui')) document.getElementById('ui').style.display = 'none';
   // straight in for links that place the camera, and for tests; otherwise the tour drifts behind the title
   if (params.has('cam') || params.has('auto')) { ui.enter(); }
@@ -216,10 +222,28 @@ async function boot() {
     terrain.update(camera);
     ocean.update(camera, pipe);
     const c1 = performance.now();
+    if (print && !print.was) {
+      const long = Math.max(innerWidth, innerHeight);
+      print.was = { dpr: pipe.dpr, scale: pipe.scale, lock: pipe.lockScale };
+      pipe.lockScale = true;
+      pipe.dpr = Math.max(pipe.dpr, Math.min(3, print.edge / long));
+      pipe.scale = 1;
+      pipe.resize();
+    }
     pipe.render(scene, camera, { sky, ocean, oceanSim, ripples, hf }, {
       dt, shaftK: 0.6 * (1 - env.night), under: camera.position.y < 0, exposure: env.exposure, nightK: env.night,
       forceSky: time < 0.5, forceHorizon: time < 0.5, sun,
     });
+    if (print && --print.left === 0) {
+      const c = document.createElement('canvas');
+      c.width = canvas.width; c.height = canvas.height;
+      c.getContext('2d').drawImage(canvas, 0, 0);
+      print.give(c);
+    } else if (print && print.left < 0) {
+      pipe.dpr = print.was.dpr; pipe.scale = print.was.scale; pipe.lockScale = print.was.lock;
+      pipe.resize();
+      print = null;
+    }
     const c2 = performance.now();
     cpu.frame += (c2 - c0 - cpu.frame) * 0.05;
     cpu.render += (c2 - c1 - cpu.render) * 0.05;

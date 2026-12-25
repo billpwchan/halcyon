@@ -77,7 +77,26 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
 /* ------------------------------------------------------------------ HUD frame */
 .ui { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease); }
 .ui.on { opacity: 1; }
-.ui.photo > *:not(.toast) { opacity: 0 !important; pointer-events: none !important; }
+.ui.photo > *:not(.pbar):not(.print) { opacity: 0 !important; pointer-events: none !important; }
+.pbar { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 22px; opacity: 0; pointer-events: none; }
+.ui.photo > .pbar { opacity: 1; pointer-events: auto; }
+.ui.resting > .pbar, .ui.holding > .pbar, .ui:has(> .print.open) > .pbar { opacity: 0; }
+.pbar .glass, .print .glass { height: 42px; padding: 0 20px; border-radius: 999px; font-size: 13.5px; letter-spacing: 0.02em; white-space: nowrap; color: var(--ink); transition: background 0.3s; }
+.pbar .glass { min-width: 132px; }
+.pbar .glass:hover, .print .glass:hover { background: rgba(9, 22, 30, 0.6); }
+.pbar kbd { font-family: var(--mono); font-size: 10px; color: var(--ink-2); margin-left: 6px; }
+.shutter { width: 66px; height: 66px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.85); display: grid; place-items: center; background: rgba(9, 22, 30, 0.2); }
+.shutter i { width: 50px; height: 50px; border-radius: 50%; background: var(--ink); transition: transform 0.2s var(--ease), background 0.3s; }
+.shutter:hover i { background: var(--sun); }
+.shutter:active i { transform: scale(0.88); }
+.print { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: rgba(4, 14, 20, 0.62); opacity: 0; visibility: hidden; }
+.ui.photo > .print.open { opacity: 1; visibility: visible; pointer-events: auto; }
+.print img { display: block; max-width: min(1120px, 88vw); max-height: 72vh; border-radius: 4px; box-shadow: 0 30px 90px rgba(0, 8, 12, 0.6); }
+.print-acts { display: flex; gap: 12px; }
+.print .keepit { background: var(--ink); color: #0b1a22; border-color: var(--ink); }
+.print .keepit:hover { background: var(--sun); }
+.ui.flash::after { content: ''; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: shutter 0.6s ease-out forwards; }
+@keyframes shutter { from { opacity: 0.8; } to { opacity: 0; } }
 .ui > * { transition: opacity 0.6s var(--ease); }
 .glass { background: var(--glass); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); border: 1px solid var(--glass-edge); box-shadow: 0 10px 40px rgba(0, 10, 16, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
 .text-shadow { text-shadow: 0 1px 14px rgba(0, 12, 20, 0.55), 0 0 2px rgba(0, 12, 20, 0.25); }
@@ -201,6 +220,8 @@ button:focus-visible { outline: 1px solid var(--sun); outline-offset: 3px; }
   .clock-time { font-size: 17px; }
   .play { width: 26px; height: 26px; }
   .hint { display: none; }
+  .pbar { gap: 12px; }
+  .pbar .glass { min-width: 0; padding: 0 16px; font-size: 13px; }
   .arrive { left: 18px; max-width: calc(100vw - 36px); top: 34%; }
   .panel { right: 10px; bottom: 80px; }
   .intro-line, .intro-foot { text-wrap: balance; }

@@ -2,6 +2,7 @@
 import { U } from '../core/shared.js';
 import { MODES } from '../player/player.js';
 import { WEATHERS } from '../env/environment.js';
+import { createPhoto } from './photo.js';
 
 const CREDITS = [
   ['Humpback whale', 'K9239', '5a6a09f1c27e4d0f890f2a30c10d7a81', 'CC BY 4.0'],
@@ -114,7 +115,7 @@ export function followDownload(f0, f1, label, path, mb) {
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const pad = (n) => String(n).padStart(2, '0');
 
-export function createUI({ env, player, camera, audio, onEnter }) {
+export function createUI({ env, player, camera, audio, onEnter, takePhoto, said = () => {} }) {
   const root = document.getElementById('ui');
   const intro = document.getElementById('intro');
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -156,12 +157,12 @@ export function createUI({ env, player, camera, audio, onEnter }) {
   [['auto', 'Weather follows the day'], ...Object.entries(WEATHERS).map(([k, v]) => [k, v.label])].forEach(([k, tip]) => weather.append(h(`<button class="ibtn" type="button" data-w="${k}" data-tip="${tip}" aria-label="${tip}">${ICON[k]}</button>`)));
   const icons = h(`<div class="seg icons">
       <button class="ibtn keep" type="button" data-act="sound" data-tip="Sound (M)" aria-label="Sound">${ICON.sound}</button>
-      <button class="ibtn" type="button" data-act="photo" data-tip="Photo mode (H)" aria-label="Photo mode">${ICON.photo}</button>
+      <button class="ibtn" type="button" data-act="photo" data-tip="Take a photo (H)" aria-label="Take a photo">${ICON.photo}</button>
       <button class="ibtn keep" type="button" data-act="info" data-tip="About and controls (I)" aria-label="About">${ICON.info}</button>
     </div>`);
   dock.append(clock, modes, weather, icons);
   root.append(dock);
-  const corner = h(`<div class="corner"><button class="ibtn glass" type="button" data-act="sound" aria-label="Sound">${ICON.sound}</button><button class="ibtn glass" type="button" data-act="info" aria-label="About">${ICON.info}</button></div>`);
+  const corner = h(`<div class="corner"><button class="ibtn glass" type="button" data-act="photo" aria-label="Take a photo">${ICON.photo}</button><button class="ibtn glass" type="button" data-act="sound" aria-label="Sound">${ICON.sound}</button><button class="ibtn glass" type="button" data-act="info" aria-label="About">${ICON.info}</button></div>`);
   root.append(corner);
   const hint = h('<div class="hint text-shadow gone"></div>');
   root.append(hint);
@@ -181,12 +182,18 @@ export function createUI({ env, player, camera, audio, onEnter }) {
         <kbd>Shift</kbd><span>Run, swim hard, fly fast</span>
         <kbd>Space / C</kbd><span>Jump or rise / dive or sink</span>
         <kbd>[ &nbsp;]</kbd><span>Half an hour back or on; T pauses time</span>
-        <kbd>H</kbd><span>Photo mode: the interface steps aside</span>
+        <kbd>H</kbd><span>Take a photo; Enter is the shutter</span>
         <kbd>M</kbd><span>Sound on or off</span>
         <kbd>I</kbd><span>This panel</span>
       </div>
       <h3>Things to find</h3>
       <p>Whales blow beyond the reef to the south and west; now and then one breaches. A dolphin pod runs the lagoon past the pier head. Turtles graze under the bungalows, rays circle inside the pass, and after dark the swash and every wake light up.</p>
+      <h3>Other worlds</h3>
+      <ul class="credits">
+        <li><span><a href="https://sakura.billpwchan.art/?ref=w-halcyon" target="_blank" rel="noopener">Sakura Fantasy</a></span><span>A boat through four seasons</span></li>
+        <li><span><a href="https://zenith.billpwchan.art/?ref=w-halcyon" target="_blank" rel="noopener">Neon Zenith</a></span><span>A flying car over a rainy Hong Kong</span></li>
+        <li><span><a href="https://utsuroi.billpwchan.art/?ref=w-halcyon" target="_blank" rel="noopener">Utsuroi</a></span><span>One day in a Kyoto house</span></li>
+      </ul>
       <h3>Models</h3>
       <ul class="credits">${CREDITS.map(([n, a, id, lic]) => `<li><span><a href="https://sketchfab.com/3d-models/${id}" target="_blank" rel="noopener">${n}</a></span><span>${a} &middot; ${lic}</span></li>`).join('')}</ul>
       <h3>Also</h3>
@@ -263,10 +270,18 @@ export function createUI({ env, player, camera, audio, onEnter }) {
   let photo = false;
   const setPhoto = (on) => {
     photo = on;
+    if (on) { togglePanel(false); invited = true; }
     root.classList.toggle('photo', on);
     icons.querySelector('[data-act="photo"]').classList.toggle('on', on);
-    flash(on ? 'Photo mode &middot; H to return' : '');
+    flash('');
+    shutter.putAway();
+    if (on) shutter.wake(); else root.classList.remove('resting');
   };
+  const shutter = createPhoto({
+    root, camera, env, touch, said, take: takePhoto, close: () => setPhoto(false),
+    place: () => ({ name: placeName(), time: `${pad(Math.floor(env.hours) % 24)}:${pad(Math.floor(env.hours * 60) % 60)}` }),
+  });
+  let inside = 0, invited = false; // a minute in, a word that this can be kept
   let toastT = 0;
   const flash = (msg) => { toast.innerHTML = msg; toast.classList.toggle('show', !!msg); toastT = 3.5; };
   const togglePanel = (on = !panel.classList.contains('open')) => {
@@ -292,7 +307,8 @@ export function createUI({ env, player, camera, audio, onEnter }) {
     else if (k === 'm') { audio?.toggle(); setSound(); }
     else if (k === 't') { env.auto = !env.auto; setPlay(); }
     else if (k === '[' || k === ']') env.setHours((env.hours + (k === ']' ? 0.5 : -0.5) + 24) % 24);
-    else if (k === 'escape') { if (photo) setPhoto(false); togglePanel(false); }
+    else if (k === 'enter' && photo) { if (!shutter.showing && document.activeElement?.tagName !== 'BUTTON') shutter.shoot(); }
+    else if (k === 'escape') { if (shutter.showing) shutter.putAway(); else { if (photo) setPhoto(false); togglePanel(false); } }
   });
 
   if (touch) {
@@ -372,8 +388,13 @@ export function createUI({ env, player, camera, audio, onEnter }) {
     if (el > -12) return 'Blue hour';
     return U.uBiolum.value > 0.5 ? 'Night &middot; the sea glows' : 'Night';
   }
+  function placeName(pl = player.place()) {
+    return pl.poi ? pl.poi.name : camera.position.y > 180 ? 'Above Halcyon' : player.floorAt(camera.position.x, camera.position.z) > 0.5 ? 'Inland' : 'Open water';
+  }
   function update(dt) {
     if (!entered) return;
+    inside += dt;
+    if (inside > 60 && !invited && arriveT <= 0) { invited = true; flash(touch ? 'Keep this view &middot; the round button above' : 'Keep this view &middot; H'); toastT = 6; }
     // clock and dial
     const hrs = env.hours;
     const min = Math.floor(hrs * 60);
@@ -400,7 +421,7 @@ export function createUI({ env, player, camera, audio, onEnter }) {
       degEl.textContent = `${String(Math.round(hd) % 360).padStart(3, '0')}°`;
       const pl = player.place();
       const y = camera.position.y;
-      const name = pl.poi ? pl.poi.name : y > 180 ? 'Above Halcyon' : player.floorAt(camera.position.x, camera.position.z) > 0.5 ? 'Inland' : 'Open water';
+      const name = placeName(pl);
       let read;
       if (player.mode === 'dive') read = `Depth ${(-y).toFixed(1)} m`;
       else if (player.mode === 'swim') read = 'At the surface';
@@ -424,7 +445,7 @@ export function createUI({ env, player, camera, audio, onEnter }) {
       if (arriveT <= 0) arrive.classList.remove('show', 'leave');
     }
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint.classList.add('gone'); }
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0 && !photo) toast.classList.remove('show'); if (toastT <= 0 && photo) toast.classList.remove('show'); }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.classList.remove('show'); }
   }
   function showArrive(p) {
     arrive.classList.remove('show', 'leave');
