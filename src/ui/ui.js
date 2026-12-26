@@ -93,12 +93,23 @@ export let early = null;
   });
 }
 
+// the next frame, or at once in a tab nobody is looking at: no frames come there, and somebody who opened this behind another
+// page came back to an island that had not begun to load
+function soon() {
+  return new Promise((r) => {
+    const go = () => { document.removeEventListener('visibilitychange', go); r(); };
+    if (document.hidden) { const c = new MessageChannel(); c.port1.onmessage = go; c.port2.postMessage(0); return; }
+    requestAnimationFrame(go);
+    document.addEventListener('visibilitychange', go);
+  });
+}
+
 // boot progress, before anything else exists
 export function bootProgress(f, label) {
   const bar = document.querySelector('.intro-bar i'), st = document.querySelector('.intro-stage');
   if (bar) bar.style.transform = `scaleX(${f})`;
   if (st && label) st.textContent = label;
-  return new Promise((r) => requestAnimationFrame(() => r()));
+  return soon();
 }
 
 // moves the bar through a long download: from f0 to f1 as files under `path` land, `mb` in all; returns its stop
