@@ -42,6 +42,9 @@ halcyon.billpwchan.art, halcyon-jp.billpwchan.art, halcyon.52-198-144-26.sslip.i
 	# Vite fingerprints the bundles; models, maps and sounds keep their names, so they revalidate hourly
 	@hashed path_regexp hashed ^/assets/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	# the film of the first minute is named by what is in it
+	@film path_regexp film ^/film/[a-z]+\.[0-9a-f]{8}\.
+	header @film Cache-Control "public, max-age=31536000, immutable"
 	@media path /assets/models/* /assets/flora/* /assets/tex/* /basis/* /fonts/*
 	header @media Cache-Control "public, max-age=3600"
 	@ktx2 path *.ktx2

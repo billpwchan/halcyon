@@ -24,12 +24,16 @@ import { initModels, streamHd, timeLine, floraMB } from './core/models.js';
 import { createUI, bootProgress, followDownload } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
 import { sorry } from './core/sorry.js';
+import { DAWN, dawn } from './film/dawn.js';
 
 const params = new URLSearchParams(location.search);
 
 async function boot() {
   if (window.__soft) return; // index.html plays a film instead (public/film/soft.js)
   const canvas = document.getElementById('c');
+  // the first minute of the day is on film, and the island's files leave the line to its first seconds
+  const film = dawn();
+  if (film) await film.head;
   const pipe = new Pipeline(canvas);
   const renderer = pipe.renderer;
   initModels(renderer);
@@ -133,14 +137,14 @@ async function boot() {
   camera.updateMatrixWorld();
   const player = await createPlayer({ camera, canvas, hf, ripples, particles, built, coral });
   scene.add(player.boatMesh);
-  const audio = createAudio({ env, player, camera, hf, fauna });
+  const audio = film?.audio || createAudio({ env, player, camera, hf, fauna });
   // a print is drawn at its own size for a few frames, whatever scale the screen is held at: the clouds gather
   // their detail over several frames, and the last of them is the picture
   let print = null;
   const takePhoto = (edge) => new Promise((give) => { print = { edge, give, left: 10 }; });
   // billpwchan.art only: that a photograph was taken or a view was sent on, and nothing about who or what
   const said = (step) => { if (/\.billpwchan\.art$/.test(location.hostname) && !navigator.webdriver) navigator.sendBeacon?.(`/visit?e=at&step=${step}`); };
-  const ui = createUI({ env, player, camera, audio, takePhoto, said, onEnter: () => { performance.mark('in'); audio.start(); player.tour.speed = 1; } });
+  const ui = createUI({ env, player, camera, audio, takePhoto, said, onEnter: () => { if (!film?.ridden) performance.mark('in'); performance.mark('live'); audio.start(); player.tour.speed = 1; } });
   if (params.has('noui')) document.getElementById('ui').style.display = 'none';
   // straight in for links that place the camera, and for tests; otherwise the tour drifts behind the title
   if (params.has('cam') || params.has('auto')) { ui.enter(); }
@@ -172,7 +176,19 @@ async function boot() {
   for (const t of maps) renderer.initTexture(t);
   console.log(`[ha] shaders ${(performance.now() - tC) | 0}ms, ${renderer.info.programs.length} programs, ${maps.size} maps`);
   bootProgress(1, 'Ready');
-  setTimeout(() => { performance.mark('ready'); ui.ready(); }, 300);
+  // the island as it is t seconds into the film: its light, its waves, its clouds and the way along the path
+  const join = (t) => {
+    time = oceanSim.time = t;
+    env.setHours(DAWN.hours + t * env.timeScale);
+    env.cloudOff.set(U.uWind.value.x, U.uWind.value.y).multiplyScalar(t * 9 * (0.6 + env.cur.wind));
+    player.tour.join(t, DAWN.speed);
+  };
+  // the film fills a wide window by losing its top and bottom: the lens starts from there, and opens in a few seconds
+  let lens = 0;
+  const zoom = () => { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(55 / 2)) * (1 + (Math.min(1, 16 / 9 / camera.aspect) - 1) * lens))); camera.updateProjectionMatrix(); };
+  let under = film?.on ? 0 : -1; // seconds the island has been drawn behind the film
+  if (under < 0) setTimeout(() => { if (!performance.getEntriesByName('ready').length) performance.mark('ready'); film?.leave(); ui.ready(); }, 300);
+  else { film.over = true; audio.meet({ env, player, camera, hf, fauna }); lens = 1; zoom(); }
 
   let last = performance.now();
   let time = 0;
@@ -180,9 +196,14 @@ async function boot() {
   function frame(now) {
     requestAnimationFrame(frame);
     const c0 = performance.now();
-    const dtMs = Math.min(now - last, 100);
+    const dtMs = Math.max(0, Math.min(now - last, 100)); // the first frame may have begun before the island was finished
     last = now;
     const dt = dtMs / 1000;
+    if (under >= 0) { // in step with the film, until the light, the clouds and the frame rate have settled; then it comes through
+      join(Math.max(0, film.now(dt) - dt));
+      under += dt;
+      if (under > 1.6) { under = -1; film.leave(); ui.ready(); }
+    } else if (lens > 0) { lens = Math.max(0, lens - dt / 5); zoom(); }
     time += dt;
     pipe.govern(dtMs);
     U.uTime.value = time;
@@ -252,7 +273,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // a card already short of time at a lower render scale keeps the light plants: the full ones cost it frames
   setTimeout(() => plants.enrich?.(() => pipe.scale > 0.6 || pipe.lockScale)?.catch((e) => console.warn('[ha] full plants', e)), 2500);
-  window.__ha = { cpu, THREE, fs, pipe, env, camera, hf, terrain, ocean, oceanSim, sky, veg, plants, grass, built, fauna, fish, coral, particles, player, ui, audio, scene, U };
+  window.__ha = { join, cpu, THREE, fs, pipe, env, camera, hf, terrain, ocean, oceanSim, sky, veg, plants, grass, built, fauna, fish, coral, particles, player, ui, audio, scene, U };
 }
 
 boot().catch((e) => {

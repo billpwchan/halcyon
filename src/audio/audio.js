@@ -143,22 +143,27 @@ export function createAudio({ env, player, camera, hf, fauna }) {
   let barStep = 0, barT = 0;
 
   // ---------------------------------------------------------------- events from the world
-  if (fauna) fauna.onEvent = (type, x, y, z) => {
-    if (!started || A.muted) return;
-    const d = Math.hypot(x - camera.position.x, z - camera.position.z);
-    const pan = Math.max(-1, Math.min(1, ((x - camera.position.x) * Math.cos(player.yaw) - (z - camera.position.z) * Math.sin(player.yaw)) / Math.max(d, 1)));
-    const delay = d / 343;
-    if (type === 'blow') burst(nodes.buf.pink, { f: 900, d: 1.6, a: 0.05, k: 1.2 / (1 + d / 60), pan, delay, toVerb: true });
-    if (type === 'breach') { burst(nodes.buf.brown, { f: 300, d: 3.5, a: 0.02, k: 2.2 / (1 + d / 120), pan, delay }); burst(nodes.buf.pink, { f: 2500, d: 2.2, a: 0.05, k: 0.9 / (1 + d / 120), pan, delay }); }
-    if (type === 'splash' && d < 150) burst(nodes.buf.pink, { f: 2200, d: 0.5, k: 0.6 / (1 + d / 20), pan, delay });
-  };
+  // (over the film of the first minute there is only a stand-in for the world; the island itself is met when it is there)
+  A.meet = (w) => {
+    ({ env, player, camera, hf, fauna } = w);
+    if (fauna) fauna.onEvent = (type, x, y, z) => {
+      if (!started || A.muted) return;
+      const d = Math.hypot(x - camera.position.x, z - camera.position.z);
+      const pan = Math.max(-1, Math.min(1, ((x - camera.position.x) * Math.cos(player.yaw) - (z - camera.position.z) * Math.sin(player.yaw)) / Math.max(d, 1)));
+      const delay = d / 343;
+      if (type === 'blow') burst(nodes.buf.pink, { f: 900, d: 1.6, a: 0.05, k: 1.2 / (1 + d / 60), pan, delay, toVerb: true });
+      if (type === 'breach') { burst(nodes.buf.brown, { f: 300, d: 3.5, a: 0.02, k: 2.2 / (1 + d / 120), pan, delay }); burst(nodes.buf.pink, { f: 2500, d: 2.2, a: 0.05, k: 0.9 / (1 + d / 120), pan, delay }); }
+      if (type === 'splash' && d < 150) burst(nodes.buf.pink, { f: 2200, d: 0.5, k: 0.6 / (1 + d / 20), pan, delay });
+    };
 
-  // thunder follows the flash by the time sound takes to cover the distance
-  env.onThunder = (delay, k) => {
-    if (!started || A.muted) return;
-    burst(nodes.buf.brown, { f: 160, d: 5 + k * 2, a: 0.25 + delay * 0.1, k: 0.9 + k * 0.5, delay });
-    burst(nodes.buf.pink, { f: 380, d: 2.5, a: 0.04, k: 0.25 * k, delay, toVerb: true });
+    // thunder follows the flash by the time sound takes to cover the distance
+    env.onThunder = (delay, k) => {
+      if (!started || A.muted) return;
+      burst(nodes.buf.brown, { f: 160, d: 5 + k * 2, a: 0.25 + delay * 0.1, k: 0.9 + k * 0.5, delay });
+      burst(nodes.buf.pink, { f: 380, d: 2.5, a: 0.04, k: 0.25 * k, delay, toVerb: true });
+    };
   };
+  A.meet({ env, player, camera, hf, fauna });
 
   // ---------------------------------------------------------------- per frame
   const coast = { d: 0, dx: 0, dz: 0, lag: 0 };

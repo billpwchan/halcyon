@@ -186,6 +186,7 @@ docs/        设计笔记与配图
 | `scripts/flora.mjs` | 植物：图集、细节层级和根部土球 | Sketchfab 植物扫描，存放方式同上 |
 | `scripts/massif.mjs` | 落到高度场网格上的山体起伏 | `.cache/dem` 中的 USGS GeoTIFF（见 [CREDITS.md](CREDITS.md)） |
 | `scripts/textures.mjs` | 地表与木材的 webp 贴图 | Poly Haven；需要 `cwebp` |
+| `scripts/film.mjs` | 一天里第一分钟的影片：岛还在下载时先放它，下载完在同一秒换成实时画面 | 正在运行的构建版本、ffmpeg |
 | `scripts/perf.mjs` | 有头浏览器下的帧时间百分位 | 正在运行的开发服务器 |
 
 ## 致谢

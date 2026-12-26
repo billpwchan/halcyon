@@ -138,6 +138,17 @@ export async function createPlayer({ camera, canvas, hf, ripples, particles, bui
   const tourLen = curveP.getLength();
   const tour = { u: 0, speed: 1, look: new THREE.Vector3() };
   const tv = new THREE.Vector3(), tl = new THREE.Vector3();
+  // where the film of the first minute has the camera after t seconds: the same way at the same pace, and the eye trailing
+  // behind the path as it does below, so a jump into it is given the seconds before
+  tour.join = (t, speed) => {
+    const way = (s) => (s * 9 * speed / tourLen) % 1;
+    if (!tour.init || Math.abs(way(t) - tour.u) * tourLen > 4) {
+      curveL.getPointAt(way(Math.max(0, t - 6)), tour.look);
+      for (let s = Math.max(0, t - 6); s < t; s += 1 / 30) tour.look.lerp(curveL.getPointAt(way(s), tl), 1 - Math.exp(-0.05));
+      tour.init = true;
+    }
+    tour.u = way(t); tour.speed = speed;
+  };
 
   P.setMode = (m, opts = {}) => {
     if (m === P.mode && !opts.force) return;

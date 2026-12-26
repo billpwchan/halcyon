@@ -151,7 +151,7 @@
       send('start');
       /* frames over ten seconds in the scene, once it has had five to settle */
       var tick = function (t) {
-        var i = performance.getEntriesByName('in')[0];
+        var i = performance.getEntriesByName('live')[0];
         if (i && !document.hidden && t > i.startTime + 5000) { if (!from) from = t; else frames++; if (t - from > 10000) { fps = Math.round(frames / (t - from) * 1000); return; } }
         if (document.hidden) from = frames = 0;
         requestAnimationFrame(tick);
@@ -159,7 +159,7 @@
       requestAnimationFrame(tick);
       var gpu = function () {
         try {
-          var c = document.querySelector('canvas'), g = c && at('ready') !== '' && c.getContext('webgl2'), x = g && g.getExtension('WEBGL_debug_renderer_info');
+          var c = document.querySelector('canvas'), g = c && window.__ha && c.getContext('webgl2'), x = g && g.getExtension('WEBGL_debug_renderer_info');
           var r = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '';
           return (/swiftshader|llvmpipe|basic render|software/i.exec(r) ? 'software' : (/nvidia|radeon|amd|intel|apple|adreno|mali|powervr|xclipse|maleoon/i.exec(r) || [navigator.gpu ? 'webgpu' : ''])[0]).toLowerCase();
         } catch (e) { return ''; }
@@ -173,14 +173,14 @@
       /* for a visit that left before the scene came: how much had arrived, and how long nothing more had, which tells a slow line from a slow start */
       var short = function () {
         var b = 0, e = 0;
-        if (at('ready') !== '') return '';
+        if (at('live') !== '') return '';
         performance.getEntriesByType('resource').forEach(function (r) { b += r.encodedBodySize; e = Math.max(e, r.responseEnd); });
         return '&mb=' + Math.round(Math.max(b, window.__got || 0) / 1e6) + '&idle=' + Math.round((performance.now() - e) / 1000);
       };
       var end = function () {
         if (sent++) return;
         var bad = performance.getEntriesByName('failed')[0];
-        send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&fps=' + fps + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&via=' + (window.__line || '') + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
+        send('end', '&ready=' + at('ready') + '&in=' + at('in') + '&live=' + at('live') + '&fps=' + fps + '&left=' + Math.round(performance.now() / 1000) + '&gpu=' + gpu() + '&via=' + (window.__line || '') + '&net=' + net() + short() + '&err=' + encodeURIComponent(bad ? String(bad.detail).slice(0, 140) : err));
       };
       addEventListener('visibilitychange', function () { if (document.hidden) end(); });
       addEventListener('pagehide', end);
@@ -191,7 +191,7 @@
     <canvas id="c"></canvas>
     <div id="ui" class="ui"></div>
     <section id="intro" class="intro" aria-label="Halcyon">
-      <picture class="intro-still"><source media="(orientation: portrait)" srcset="/still-tall.webp"><img src="/still-wide.webp" alt="" fetchpriority="high" onload="this.className='on'"></picture>
+      <div class="intro-still"><picture><source media="(orientation: portrait)" srcset="/still-tall.webp"><img src="/still-wide.webp" alt="" fetchpriority="high" onload="this.className='on'"></picture></div>
       <div class="intro-veil"></div>
       <div class="intro-body">
         <p class="intro-kicker"><span>An atoll</span><span class="dot"></span><span>one day long</span></p>
@@ -204,16 +204,26 @@
       <div class="intro-src"><a href="https://github.com/billpwchan/halcyon" target="_blank" rel="noopener"><span class="star">&#9733;</span>Open source on GitHub</a><a href="https://billpwchan.art/?ref=w-halcyon" target="_blank" rel="noopener">Other worlds</a></div>
     </section>
     <script>
-    /* No graphics card at work (acceleration switched off, a remote desktop, a site's checking robot): the scene would stand
-       still for minutes, so a film of it plays instead. ?live goes in all the same. */
+    /* Two visitors get a film of the place instead of the place. One has no graphics card at work (acceleration switched off,
+       a remote desktop, a site's checking robot), where the scene would stand still for minutes. The other holds a phone that ran
+       out of memory: its browser ends the page without a word and loads it again, over and over. So a phone keeps a note for as
+       long as the page is on its screen, and a page that finds one was ended, not left. ?live goes in all the same. */
     (function () {
-      if (/[?&]live\b/.test(location.search)) return;
+      var live = /[?&]live\b/.test(location.search), NOTE = 'halcyon.on', beat, fell = false;
+      var film = function (why) { window.__soft = why; var s = document.createElement('script'); s.src = '/film/soft.js'; document.head.appendChild(s); };
+      var on = function () { try { localStorage.setItem(NOTE, Date.now()); } catch (e) {} }, off = function () { clearInterval(beat); try { localStorage.removeItem(NOTE); } catch (e) {} };
+      var watch = function () { off(); if (!document.hidden) { on(); beat = setInterval(on, 4000); } };
+      if (matchMedia('(pointer: coarse)').matches) {
+        try { fell = Date.now() - localStorage.getItem(NOTE) < 9e4; } catch (e) { /* private window */ }
+        off();
+        if (fell || (!live && navigator.deviceMemory <= 2)) return film(fell ? 'fell' : 'small');
+        watch();
+        document.addEventListener('visibilitychange', watch); addEventListener('pagehide', off); addEventListener('pageshow', watch);
+      }
+      if (live) return;
       try {
         var g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info');
-        if (/swiftshader|llvmpipe|basic render|software/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))) {
-          window.__soft = true;
-          var s = document.createElement('script'); s.src = '/film/soft.js'; document.head.appendChild(s);
-        }
+        if (/swiftshader|llvmpipe|basic render|software/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))) film('card');
         (g.getExtension('WEBGL_lose_context') || { loseContext: function () {} }).loseContext();
       } catch (e) { /* no WebGL2 at all: the scene says so itself */ }
     })();

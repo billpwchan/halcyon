@@ -80,13 +80,14 @@ const HINTS = {
 };
 
 // The button works from the first second: pressed before the island is here, the day begins by itself once it is
-let early = null;
+export let early = null;
 {
   const btn = document.querySelector('.intro-enter');
-  early = { asked: false, enter: null };
+  early = { asked: false, enter: null, ride: null };
   btn?.addEventListener('click', () => {
     if (early.enter) { early.enter(); return; }
     early.asked = true;
+    if (early.ride?.()) return;
     btn.classList.add('soon');
     btn.querySelector('span').textContent = 'Beginning in a moment';
   });
@@ -347,8 +348,8 @@ export function createUI({ env, player, camera, audio, onEnter, takePhoto, said 
 
   // ---------------------------------------------------------------- intro
   const enterBtn = intro.querySelector('.intro-enter');
-  const bar = intro.querySelector('.intro-bar i');
-  const stage = intro.querySelector('.intro-stage');
+  const bar = document.querySelector('.intro-bar i');
+  const stage = document.querySelector('.intro-stage');
   let entered = false;
   function progress(f, label) {
     bar.style.transform = `scaleX(${f})`;

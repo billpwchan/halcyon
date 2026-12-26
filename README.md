@@ -194,6 +194,7 @@ performance.
 | `scripts/massif.mjs` | The mountain's relief on the heightfield grid | USGS GeoTIFFs in `.cache/dem` (see [CREDITS.md](CREDITS.md)) |
 | `scripts/textures.mjs` | Ground and wood surfaces as webp | Poly Haven; needs `cwebp` |
 | `scripts/press.mjs` | Brotli copies of the build, which the live server sends instead of the originals | A finished `dist/` |
+| `scripts/film.mjs` | The film of the first minute of the day, which plays while the island loads and hands over to it at the same second | A running copy of the build, ffmpeg |
 | `scripts/perf.mjs` | Frame-time percentiles from a headed browser | A running dev server |
 
 ## How it was made
