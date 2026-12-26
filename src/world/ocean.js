@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { U, UNIFORMS_GLSL, NOISE, SKYLIB, SUNVIS, ATMOS, SHORE } from '../core/shared.js';
 import { fs, pass, rt } from '../core/gpu.js';
 import { CASCADES, N as FFT_N } from './oceansim.js';
+import { gridIndex } from './terrain.js';
 
 const LEAF = 8;
 const GRID = 16;
@@ -155,15 +156,9 @@ function gridGeometry() {
   const n = GRID + 1;
   const pos = new Float32Array(n * n * 3);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 3; pos[k] = i; pos[k + 2] = j; }
-  const idx = [];
-  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
-    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-    if ((i + j) & 1) idx.push(a, c, b, b, c, d);
-    else idx.push(a, c, d, a, d, b);
-  }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(idx);
+  g.setIndex(gridIndex(GRID));
   return g;
 }
 
@@ -173,6 +168,7 @@ ${NOISE}
 ${SHORE}
 attribute vec4 aNode;
 uniform vec2 uMorph[${LEVELS}];
+uniform float uStep;
 uniform sampler2D tD0, tD1, tD2, tRip;
 uniform vec3 uL;
 uniform vec4 uRipBox;
@@ -188,7 +184,7 @@ void main(){
   float dist = distance(cameraPosition, vec3(xz.x, 0.0, xz.y));
   vec2 mr = uMorph[int(aNode.w)];
   float mk = clamp((dist - mr.x) / (mr.y - mr.x), 0.0, 1.0);
-  g -= fract(g * 0.5) * 2.0 * mk;
+  g -= fract(g * 0.5 / uStep) * 2.0 * uStep * mk;
   xz = aNode.xy + g * unit;
   dist = distance(cameraPosition, vec3(xz.x, 0.0, xz.y));
   vec2 huv = (xz - uHF.xy) / uHF.z;
@@ -487,6 +483,7 @@ export function createOcean(renderer, sim, ripples) {
   const uniforms = {
     ...U,
     uMorph: { value: morph },
+    uStep: { value: 1 },
     tD0: { value: null }, tD1: { value: null }, tD2: { value: null },
     tS0: { value: null }, tS1: { value: null }, tS2: { value: null },
     tFoam: { value: foam },
@@ -546,5 +543,6 @@ export function createOcean(renderer, sim, ripples) {
     return count;
   }
 
-  return { mesh, material: mat, update, uniforms };
+  const thrift = () => { geo.setIndex(gridIndex(GRID, 2)); uniforms.uStep.value = 2; };
+  return { mesh, material: mat, update, thrift, uniforms };
 }

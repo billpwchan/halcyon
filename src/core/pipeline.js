@@ -87,6 +87,7 @@ export class Pipeline {
       }`, { uTime: { value: 0 } });
     U.tCaustics.value = this.rtCaustics.texture;
 
+    this.shadowEvery = 1;
     this.scale = 1;
     this.maxScale = 1;
     this.minScale = 0.45;
@@ -285,7 +286,8 @@ export class Pipeline {
     // visible clouds, skipping pixels covered by last frame's geometry
     world.sky.updateClouds(camera, this.mainFresh ? this.farDepth : this.rtMain.depthTexture);
     this.mainFresh = false;
-    r.shadowMap.needsUpdate = true;
+    // the map keeps the matrix it was drawn with, so between two drawings the shadows stay where they fell
+    r.shadowMap.needsUpdate = this.frame % this.shadowEvery === 0;
 
     // opaque world, multisampled
     camera.layers.mask = 1;

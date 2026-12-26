@@ -10,6 +10,18 @@ const LEVELS = 8; // 32 m .. 4096 m
 const R0 = 192; // range of the finest level, metres
 export const LAYERS = ['coast_sand_01', 'damp_beach_sand', 'coral_gravel', 'forrest_ground_01', 'dry_decay_leaves', 'park_dirt', 'dark_rock', 'rock_face', 'coast_land_rocks_01', 'mud_forest'];
 
+// the triangles of a patch; step 2 joins every other vertex of the same grid, a quarter of the triangles for a slow machine
+export function gridIndex(grid, step = 1) {
+  const n = grid + 1, idx = [];
+  for (let j = 0; j < grid; j += step) for (let i = 0; i < grid; i += step) {
+    const a = j * n + i, b = a + step, c = a + n * step, d = c + step;
+    // alternate the diagonal so morphing stays symmetric
+    if (((i + j) / step) & 1) idx.push(a, c, b, b, c, d);
+    else idx.push(a, c, d, a, d, b);
+  }
+  return idx;
+}
+
 function patchGeometry() {
   const n = GRID + 1;
   const pos = new Float32Array(n * n * 3);
@@ -17,17 +29,10 @@ function patchGeometry() {
     const k = (j * n + i) * 3;
     pos[k] = i; pos[k + 1] = 0; pos[k + 2] = j;
   }
-  const idx = [];
-  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
-    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-    // alternate the diagonal so morphing stays symmetric
-    if ((i + j) & 1) idx.push(a, c, b, b, c, d);
-    else idx.push(a, c, d, a, d, b);
-  }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3).fill(0), 3));
-  g.setIndex(idx);
+  g.setIndex(gridIndex(GRID));
   return g;
 }
 
@@ -50,6 +55,7 @@ export function createTerrain(hf, vegTex, texC, texN) {
     tLayC: { value: texC },
     tLayN: { value: texN },
     uMorph: { value: morph },
+    uStep: { value: 1 },
   };
 
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
@@ -60,6 +66,7 @@ export function createTerrain(hf, vegTex, texC, texN) {
     vertexHead: /* glsl */ `
       attribute vec4 aNode;
       uniform vec2 uMorph[${LEVELS}];
+      uniform float uStep; // the vertices joined: every one, or every other
       varying float vDist;
       vec2 tHfUv(vec2 xz){ return (xz - uHF.xy) / uHF.z; }
       float tH(vec2 xz){ return textureLod(tHeight, tHfUv(xz), 0.0).r; }
@@ -80,7 +87,7 @@ export function createTerrain(hf, vegTex, texC, texN) {
         float tdist = distance(cameraPosition, vec3(txz.x, th, txz.y));
         vec2 tm = uMorph[int(aNode.w)];
         float tk = clamp((tdist - tm.x) / (tm.y - tm.x), 0.0, 1.0);
-        tg -= fract(tg * 0.5) * 2.0 * tk;
+        tg -= fract(tg * 0.5 / uStep) * 2.0 * uStep * tk;
         txz = aNode.xy + tg * tUnit;
         th = tH(txz);
         th = tHf(txz, distance(cameraPosition, vec3(txz.x, th, txz.y)) * 0.004);
@@ -446,5 +453,6 @@ export function createTerrain(hf, vegTex, texC, texN) {
     return count;
   }
 
-  return { mesh, update, material: mat };
+  const thrift = () => { geo.setIndex(gridIndex(GRID, 2)); uniforms.uStep.value = 2; };
+  return { mesh, update, thrift, material: mat };
 }

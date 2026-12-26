@@ -26,8 +26,9 @@
   <img src="docs/media/flyover.webp" alt="The camera skims the open sea at the reef edge, then climbs to reveal the island, its lagoon and the pier" width="100%">
 </p>
 
-Halcyon is one scene, built to the standard of a game's hero shot and kept at 60 fps on a laptop. Nothing is
-pre-rendered. three.js and WebGL2 draw it all, every frame:
+Halcyon is one scene, built to the standard of a game's hero shot. It holds 60 fps on an Apple laptop and draws less
+on a slower machine. While the island downloads, a film of the day's first minute plays, made with the same code; then
+the island itself takes over at the same second. From there three.js and WebGL2 draw it all, every frame:
 - a three-cascade FFT ocean that breaks on the reef;
 - a 330 m peak built from real lidar;
 - 43,000 scanned plants and 370,000 coral colonies;
@@ -35,7 +36,7 @@ pre-rendered. three.js and WebGL2 draw it all, every frame:
 - a 36-minute day whose weather changes on its own;
 - sound synthesised from what is around you.
 
-There is nothing to install: open the link and you are standing on the pier.
+There is nothing to install: open the link, and the day has begun.
 
 <table>
   <tr>
@@ -129,6 +130,11 @@ time rises above 19.5 ms. It ignores a lone long frame from a shader compile or 
 back up only after a quiet spell, undoing any step that does not help. Below full resolution the frame is upscaled
 with a clamped Catmull-Rom filter and sharpened in proportion, so it stays crisp on a 2× display.
 
+The first frames are timed on the graphics card before anybody sees them, so a slow machine starts at a scale it can
+hold. If the lowest scale is still too slow, the land and the sea are drawn with a quarter of their triangles, and then
+the water stops mirroring the shore. On a slowed-down test machine those two meshes were what the frame time went on;
+leaving out grass, shadows or clouds gained nothing.
+
 ## Run it locally
 
 You need Node 20.19+ or 22.12+ and a browser with WebGL2.
@@ -154,6 +160,7 @@ The URL accepts a few parameters:
 | `?auto` | Skip the title screen |
 | `?noui` | Hide the interface |
 | `?scale=0.8` | Lock the render scale |
+| `?lean=1` … `2` | Leave out what a slow machine leaves out |
 
 ## How it works
 

@@ -62,3 +62,13 @@ export function readFloat(renderer, target, w, h) {
   }
   return out;
 }
+
+// resolves once the card has drawn all it was given, without holding the page's thread
+export const drawn = (renderer) => new Promise((done) => {
+  const gl = renderer.getContext(), sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), c = new MessageChannel();
+  gl.flush();
+  c.port1.onmessage = () => {
+    if (gl.isContextLost() || gl.clientWaitSync(sync, 0, 0) !== gl.TIMEOUT_EXPIRED) { gl.deleteSync(sync); done(); } else c.port2.postMessage(0);
+  };
+  c.port2.postMessage(0);
+});

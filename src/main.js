@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from './core/shared.js';
 import { Pipeline } from './core/pipeline.js';
-import { fs } from './core/gpu.js';
+import { fs, drawn } from './core/gpu.js';
 import { loadTextures, loadArray } from './core/assets.js';
 import { Heightfield } from './world/heightfield.js';
 import { buildVegMap } from './world/vegmap.js';
@@ -158,6 +158,7 @@ async function boot() {
   // no tone mapping) are the ones the frames use.
   arrived();
   await bootProgress(0.95, 'Mixing the colours');
+  performance.mark('down');
   const tC = performance.now();
   renderer.setRenderTarget(pipe.rtOpaque);
   await renderer.compileAsync(scene, camera);
@@ -175,6 +176,7 @@ async function boot() {
   });
   for (const t of maps) renderer.initTexture(t);
   console.log(`[ha] shaders ${(performance.now() - tC) | 0}ms, ${renderer.info.programs.length} programs, ${maps.size} maps`);
+  performance.mark('built');
   bootProgress(1, 'Ready');
   // the island as it is t seconds into the film: its light, its waves, its clouds and the way along the path
   const join = (t) => {
@@ -193,8 +195,7 @@ async function boot() {
   let last = performance.now();
   let time = 0;
   const cpu = { frame: 0, render: 0 };
-  function frame(now) {
-    requestAnimationFrame(frame);
+  function step(now) {
     const c0 = performance.now();
     const dtMs = Math.max(0, Math.min(now - last, 100)); // the first frame may have begun before the island was finished
     last = now;
@@ -205,7 +206,7 @@ async function boot() {
       if (under > 1.6) { under = -1; film.leave(); ui.ready(); }
     } else if (lens > 0) { lens = Math.max(0, lens - dt / 5); zoom(); }
     time += dt;
-    pipe.govern(dtMs);
+    if (rolling) pipe.govern(dtMs);
     U.uTime.value = time;
     env.update(dt);
 
@@ -270,6 +271,32 @@ async function boot() {
     cpu.frame += (c2 - c0 - cpu.frame) * 0.05;
     cpu.render += (c2 - c1 - cpu.render) * 0.05;
   }
+  // What a slow card is short of, by measurement on a slowed-down one: of a frame's 24 ms at the lowest sharpness the land's
+  // mesh took 9 and the sea's 7, while grass, shadows and clouds took nothing worth having. So the two meshes go first.
+  const leaner = [() => { terrain.thrift(); ocean.thrift(); }, () => { ocean.uniforms.uDbg.value = 1; /* the sea mirrors the sky, no longer the shore */ }];
+  const lighten = () => { leaner.shift()?.(); return leaner.length > 0; };
+  for (let i = +params.get('lean') || 0; i > 0; i--) lighten();
+  pipe.rescue.lighten = leaner.length ? lighten : null;
+  // A few frames timed on the card itself, before anybody sees one: a machine far too slow starts at the sharpness it can
+  // hold, instead of stuttering its way down to it
+  let rolling = false;
+  if (!pipe.lockScale) {
+    const time = async (n) => { let best = 1e9; for (let i = 0; i < n; i++) { const a = performance.now(); step(a); await drawn(renderer); best = Math.min(best, performance.now() - a); } return best; };
+    await time(1); // builds what is left to build
+    const whole = window.__ms = await time(3);
+    if (whole > 16) {
+      const low = pipe.minScale;
+      pipe.setScale(low);
+      let least = await time(3);
+      const fill = Math.max(0.5, (whole - least) / (1 - low * low));
+      while (least > 18 && pipe.rescue.save()) least = await time(3);
+      const still = Math.max(0, least - fill * low * low);
+      pipe.setScale(Math.sqrt(Math.max(13 - still, still * 0.3) / fill));
+      window.__ms = least;
+    }
+  }
+  rolling = true;
+  const frame = (now) => { requestAnimationFrame(frame); step(now); };
   requestAnimationFrame(frame);
   // a card already short of time at a lower render scale keeps the light plants: the full ones cost it frames
   setTimeout(() => plants.enrich?.(() => pipe.scale > 0.6 || pipe.lockScale)?.catch((e) => console.warn('[ha] full plants', e)), 2500);

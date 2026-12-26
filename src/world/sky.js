@@ -329,6 +329,7 @@ uniform sampler2D tDepth;
 uniform mat4 uInvVP;
 uniform vec2 uOff, uHalfRes;
 uniform vec3 uCamPos, uSunC, uAmbUpC, uAmbDnC, uCloudL;
+uniform float uSteps;
 uniform float uFrame;
 varying vec2 vUv;
 ${ATMOS_GLSL}
@@ -345,7 +346,7 @@ void main(){
   if (dep < 0.99999) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   if (rd.y < 0.003) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   float j = fract(hHash12(hp) + uFrame * 0.618034);
-  vec4 c = marchClouds(uCamPos, rd, 64, j, uCloudL, uSunC, uAmbUpC, uAmbDnC, 42000.0);
+  vec4 c = marchClouds(uCamPos, rd, int(uSteps), j, uCloudL, uSunC, uAmbUpC, uAmbDnC, 42000.0);
   gl_FragColor = c;
 }`;
 
@@ -546,7 +547,7 @@ export class Sky {
     this.cloudMarch = pass(CLOUD_MARCH_FRAG, {
       ...U, ...cloudU,
       tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uOff: { value: new THREE.Vector2() },
-      uHalfRes: { value: new THREE.Vector2(2, 2) }, uFrame: { value: 0 },
+      uHalfRes: { value: new THREE.Vector2(2, 2) }, uFrame: { value: 0 }, uSteps: { value: 64 },
     });
     this.cloudResolve = pass(CLOUD_RESOLVE_FRAG, {
       tNew: { value: null }, tHist: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
